@@ -1,0 +1,16 @@
+{
+  "name": "herbal-inventory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local herbal inventory, label photos, expiry tracking and snapshot export",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed-data.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "author": "kamalifoss",
+  "license": "MIT"
+}

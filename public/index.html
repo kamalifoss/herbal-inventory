@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#4a7c59">
+  <title>中药库存</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-row">
+      <h1>🌿 中药库存</h1>
+      <div class="header-actions">
+        <button id="btn-checkpoint" class="ghost-btn" title="完成本次盘点">📋 盘点</button>
+        <button id="btn-pdf" class="ghost-btn" title="导出 PDF 报表">📄 PDF</button>
+        <button id="btn-export" class="ghost-btn" title="导出 JSON 备份">⬇️ JSON</button>
+      </div>
+    </div>
+    <p id="sync-status" class="sync-status">加载中…</p>
+  </header>
+
+  <!-- 仪表盘 -->
+  <section class="dashboard" id="dashboard"></section>
+
+  <!-- 工具栏 -->
+  <section class="toolbar">
+    <input type="search" id="search" placeholder="🔍 搜索药名…" autocomplete="off">
+    <div class="filter-row" id="filter-status"></div>
+    <div class="filter-row" id="filter-group"></div>
+    <div class="filter-row" id="filter-category"></div>
+    <div class="sort-row">
+      <label>排序：
+        <select id="sort">
+          <option value="expiry">按到期日（最急在前）</option>
+          <option value="name">按药名</option>
+          <option value="group">按分组</option>
+        </select>
+      </label>
+      <span id="count-label" class="count-label"></span>
+    </div>
+  </section>
+
+  <!-- 库存列表 -->
+  <main class="list" id="list"></main>
+
+  <!-- 盘点历史 -->
+  <section class="checkpoints" id="checkpoints"></section>
+
+  <!-- 新增浮动按钮 -->
+  <button id="fab" class="fab" title="新购入库">＋</button>
+
+  <!-- 编辑/新增弹窗 -->
+  <div class="modal-mask" id="modal-mask" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="modal-title">新购入库</h2>
+        <button class="icon-btn" id="modal-close">✕</button>
+      </div>
+      <form id="form" class="modal-body">
+        <input type="hidden" id="f-id">
+
+        <!-- 照片区 -->
+        <div class="photo-section">
+          <div class="photo-strip" id="photo-strip"></div>
+          <div class="photo-actions">
+            <button type="button" class="camera-btn" id="btn-camera">📷 拍照识别 / 选图</button>
+            <span id="ocr-status" class="ocr-status"></span>
+          </div>
+          <input type="file" id="photo-input" accept="image/*" hidden>
+        </div>
+
+        <label>药名 <span class="req">*</span>
+          <input type="text" id="f-name" required>
+        </label>
+        <div class="grid2">
+          <label>分组
+            <select id="f-group">
+              <option value="A">A·冷藏散装</option>
+              <option value="B">B·饮片/厂家/拆零</option>
+            </select>
+          </label>
+          <label>功效分类
+            <input type="text" id="f-category" list="category-list" placeholder="如 温里、清热">
+            <datalist id="category-list"></datalist>
+          </label>
+        </div>
+        <div class="grid2">
+          <label>净含量/装量
+            <input type="text" id="f-amount" placeholder="如 250 克 / 100 g">
+          </label>
+          <label>规格
+            <input type="text" id="f-spec" placeholder="如 片、段（B 组）">
+          </label>
+        </div>
+        <label>产地
+          <input type="text" id="f-origin">
+        </label>
+        <div class="grid2">
+          <label id="lbl-datetype">日期类型
+            <select id="f-datetype">
+              <option value="散称">散称日期</option>
+              <option value="生产">生产日期</option>
+            </select>
+          </label>
+          <label>日期
+            <input type="date" id="f-proddate">
+          </label>
+        </div>
+        <div class="grid2">
+          <label>保质期（月）
+            <input type="number" id="f-shelf" min="0" placeholder="如 12 / 24 / 36">
+          </label>
+          <label>到期日（直接指定·优先）
+            <input type="date" id="f-expiry">
+          </label>
+        </div>
+        <p class="hint">填了「到期日」就用它；否则用「日期 + 保质期月数」自动算。两者都空＝未知。</p>
+        <div class="grid2">
+          <label>批号
+            <input type="text" id="f-batch">
+          </label>
+          <label>厂家/品牌
+            <input type="text" id="f-maker">
+          </label>
+        </div>
+        <label>储存方式
+          <input type="text" id="f-storage" placeholder="如 0-5℃冷藏 / 阴凉干燥避光">
+        </label>
+        <label class="checkline">
+          <input type="checkbox" id="f-toxic"> 🔶 毒性 / 配伍禁忌（用药谨慎）
+        </label>
+        <label>备注
+          <textarea id="f-note" rows="2" placeholder="配伍禁忌、特殊用法等"></textarea>
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="danger-btn" id="btn-delete" hidden>🗑️ 用完/清理</button>
+          <div class="spacer"></div>
+          <button type="button" class="ghost-btn" id="btn-cancel">取消</button>
+          <button type="submit" class="primary-btn">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- 图片放大灯箱 -->
+  <div class="lightbox" id="lightbox" hidden><img id="lightbox-img" alt="标签照片"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
